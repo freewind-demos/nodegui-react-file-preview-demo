@@ -22,8 +22,6 @@ const App = () => {
   const [selectedFilePath, setSelectedFilePath] = useState<string>("");
   // 存储已选中文件的内容文本
   const [fileContent, setFileContent] = useState<string>("");
-  // 文件对话框组件的引用
-  const fileDialogRef = useRef<any>(null);
   // 通过 require 获取 Node.js 的 fs 模块，用于读取文件内容
   // 在 qode（NodeGUI 的运行环境）中 require 可以直接使用
   const fs = useRef(typeof require !== "undefined" ? require("fs") : null);
@@ -36,14 +34,27 @@ const App = () => {
     return {
       // 用户确认选择文件后触发，参数为选中的文件路径
       fileSelected: (filePath: string) => {
+        // 对话框完成一次选择后，立刻重置 open 状态，保证下次点击还能再次弹出
+        setFileDialogOpen(false);
         // 保存文件路径到状态，用于在界面上显示
         setSelectedFilePath(filePath);
-        // 使用 fs 模块同步读取文件内容（UTF-8 编码）
-        const content = fs.current?.readFileSync(filePath, "utf-8");
-        // 将文件内容设置到预览区状态
-        if (content !== undefined) {
-          setFileContent(content);
+        try {
+          // 使用 fs 模块同步读取文件内容（UTF-8 编码）
+          const content = fs.current?.readFileSync(filePath, "utf-8");
+          // 将文件内容设置到预览区状态
+          if (content !== undefined) {
+            setFileContent(content);
+          }
+        } catch (error) {
+          // 非文本文件或读取失败时，把错误直接显示到预览区，避免界面像“没反应”
+          const message =
+            error instanceof Error ? error.message : String(error);
+          setFileContent(`文件读取失败：${message}`);
         }
+      },
+      // 用户取消选择时，同样要重置 open 状态
+      rejected: () => {
+        setFileDialogOpen(false);
       },
     };
   }, []);
@@ -62,11 +73,7 @@ const App = () => {
       {/* 根容器 View：包含文件对话框和所有 UI 组件 */}
       <View id="container">
         {/* 文件对话框组件：放在根容器中 */}
-        <FileDialog
-          ref={fileDialogRef}
-          open={fileDialogOpen}
-          on={fileDialogEvents}
-        />
+        <FileDialog open={fileDialogOpen} on={fileDialogEvents} />
 
         {/* 顶部区域：横向排列标题和选择文件按钮 */}
         <View id="topSection">

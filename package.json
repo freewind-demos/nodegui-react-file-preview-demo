@@ -5,7 +5,7 @@
   "scripts": {
     "setup": "node ./scripts/setup-qt-rpath.js",
     "dev": "tsx src/main.tsx",
-    "build": "tsup src/main.tsx --format cjs --outdir dist",
+    "build": "tsup src/main.tsx --format cjs --out-dir dist",
     "start": "node ./scripts/run.js"
   },
   "dependencies": {
