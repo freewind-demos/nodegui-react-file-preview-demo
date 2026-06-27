@@ -30,22 +30,27 @@ const App = () => {
    * 当用户在对话框中选择文件并确认后触发
    */
   const handleFileSelected = useCallback((filePath: string) => {
-    // 保存文件路径到状态，用于在界面上显示
-    setSelectedFilePath(filePath);
+    let nextContent = "";
+
     try {
       // 使用 fs 模块同步读取文件内容（UTF-8 编码）
       const content = fs.current?.readFileSync(filePath, "utf-8");
       // 将文件内容设置到预览区状态
       if (content !== undefined) {
-        setFileContent(content);
+        nextContent = content;
       }
     } catch (error) {
       // 非文本文件或读取失败时，把错误直接显示到预览区，避免界面像“没反应”
       const message = error instanceof Error ? error.message : String(error);
-      setFileContent(`文件读取失败：${message}`);
-    } finally {
-      fileDialogRef.current = null;
+      nextContent = `文件读取失败：${message}`;
     }
+
+    // 避开在 Qt signal dispatch 中同步触发 React 重排
+    setTimeout(() => {
+      setSelectedFilePath(filePath);
+      setFileContent(nextContent);
+      fileDialogRef.current = null;
+    }, 0);
   }, []);
 
   /**
@@ -81,10 +86,10 @@ const App = () => {
           <Button id="selectBtn" text="选择文件" on={{ clicked: handleSelectFile }} />
         </View>
 
-        {/* 中间区域：显示选中的文件路径（有条件渲染） */}
-        {selectedFilePath && (
-          <Text id="filePath">当前文件: {selectedFilePath}</Text>
-        )}
+        {/* 中间区域：始终保留节点，只更新文本，避免 react-nodegui 动态卸载 bug */}
+        <Text id="filePath">
+          {selectedFilePath ? `当前文件: ${selectedFilePath}` : "当前文件: 未选择"}
+        </Text>
 
         {/* 底部区域：文件内容预览 */}
         <View id="previewSection">
