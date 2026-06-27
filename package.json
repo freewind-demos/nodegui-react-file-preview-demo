@@ -1,0 +1,27 @@
+{
+  "name": "nodegui-react-file-preview-demo",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "setup": "node ./scripts/setup-qt-rpath.js",
+    "dev": "tsx src/main.tsx",
+    "build": "tsup src/main.tsx --format cjs --outdir dist",
+    "start": "node ./scripts/run.js"
+  },
+  "dependencies": {
+    "@nodegui/nodegui": "^0.57.1",
+    "@nodegui/react-nodegui": "^0.14.0",
+    "react": "^16.14.0"
+  },
+  "devDependencies": {
+    "@types/react": "^16.14.0",
+    "tsx": "^4.7.0",
+    "typescript": "^5.3.0",
+    "tsup": "^8.0.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "@nodegui/nodegui": "^0.57.1"
+    }
+  }
+}
