@@ -1,14 +1,13 @@
-import React, { useState, useRef, useMemo, useCallback } from "react";
+import React, { useState, useRef, useCallback } from "react";
 import {
   Renderer,
   Window,
   View,
   Button,
   PlainTextEdit,
-  FileDialog,
   Text,
 } from "@nodegui/react-nodegui";
-import { QFileDialogSignals } from "@nodegui/nodegui";
+import { DialogCode, FileMode, QFileDialog } from "@nodegui/nodegui";
 
 /**
  * 主应用组件
@@ -16,8 +15,6 @@ import { QFileDialogSignals } from "@nodegui/nodegui";
  * 以及读取并预览文件内容
  */
 const App = () => {
-  // 控制文件对话框是否弹出的状态
-  const [fileDialogOpen, setFileDialogOpen] = useState(false);
   // 存储已选中文件的完整路径
   const [selectedFilePath, setSelectedFilePath] = useState<string>("");
   // 存储已选中文件的内容文本
@@ -25,56 +22,57 @@ const App = () => {
   // 通过 require 获取 Node.js 的 fs 模块，用于读取文件内容
   // 在 qode（NodeGUI 的运行环境）中 require 可以直接使用
   const fs = useRef(typeof require !== "undefined" ? require("fs") : null);
+  // 保留原生 QFileDialog 实例，避免局部变量过早被回收
+  const fileDialogRef = useRef<QFileDialog | null>(null);
 
   /**
-   * 处理文件对话框的事件回调
+   * 处理文件对话框选择结果
    * 当用户在对话框中选择文件并确认后触发
    */
-  const fileDialogEvents = useMemo<Partial<QFileDialogSignals>>(() => {
-    return {
-      // 用户确认选择文件后触发，参数为选中的文件路径
-      fileSelected: (filePath: string) => {
-        // 对话框完成一次选择后，立刻重置 open 状态，保证下次点击还能再次弹出
-        setFileDialogOpen(false);
-        // 保存文件路径到状态，用于在界面上显示
-        setSelectedFilePath(filePath);
-        try {
-          // 使用 fs 模块同步读取文件内容（UTF-8 编码）
-          const content = fs.current?.readFileSync(filePath, "utf-8");
-          // 将文件内容设置到预览区状态
-          if (content !== undefined) {
-            setFileContent(content);
-          }
-        } catch (error) {
-          // 非文本文件或读取失败时，把错误直接显示到预览区，避免界面像“没反应”
-          const message =
-            error instanceof Error ? error.message : String(error);
-          setFileContent(`文件读取失败：${message}`);
-        }
-      },
-      // 用户取消选择时，同样要重置 open 状态
-      rejected: () => {
-        setFileDialogOpen(false);
-      },
-    };
+  const handleFileSelected = useCallback((filePath: string) => {
+    // 保存文件路径到状态，用于在界面上显示
+    setSelectedFilePath(filePath);
+    try {
+      // 使用 fs 模块同步读取文件内容（UTF-8 编码）
+      const content = fs.current?.readFileSync(filePath, "utf-8");
+      // 将文件内容设置到预览区状态
+      if (content !== undefined) {
+        setFileContent(content);
+      }
+    } catch (error) {
+      // 非文本文件或读取失败时，把错误直接显示到预览区，避免界面像“没反应”
+      const message = error instanceof Error ? error.message : String(error);
+      setFileContent(`文件读取失败：${message}`);
+    } finally {
+      fileDialogRef.current = null;
+    }
   }, []);
 
   /**
    * 处理"选择文件"按钮的点击事件
-   * 将 fileDialogOpen 设为 true，React NodeGUI 会自动弹出文件对话框
+   * 直接调用原生 QFileDialog.exec()，绕过 react-nodegui 的 FileDialog 组件问题
    */
   const handleSelectFile = useCallback(() => {
-    setFileDialogOpen(true);
-  }, []);
+    const fileDialog = new QFileDialog();
+    fileDialog.setFileMode(FileMode.ExistingFile);
+    fileDialog.setNameFilter(
+      "文本文件 (*.txt *.md *.json *.js *.ts *.tsx *.jsx *.css *.html *.xml *.yml *.yaml);;所有文件 (*)"
+    );
+    fileDialog.addEventListener("fileSelected", handleFileSelected);
+    fileDialogRef.current = fileDialog;
+
+    const result = fileDialog.exec();
+
+    if (result !== DialogCode.Accepted) {
+      fileDialogRef.current = null;
+    }
+  }, [handleFileSelected]);
 
   return (
     // 主窗口：设置 CSS 风格的样式表
     <Window styleSheet={styleSheet}>
       {/* 根容器 View：包含文件对话框和所有 UI 组件 */}
       <View id="container">
-        {/* 文件对话框组件：放在根容器中 */}
-        <FileDialog open={fileDialogOpen} on={fileDialogEvents} />
-
         {/* 顶部区域：横向排列标题和选择文件按钮 */}
         <View id="topSection">
           {/* 标题文本 */}
